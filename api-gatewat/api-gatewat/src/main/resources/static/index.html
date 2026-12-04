@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microservices Demo · Gateway + JWT</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <span class="brand-mark">M</span>
+        <div>
+            <strong>Microservices Demo</strong>
+            <small>API Gateway + JWT</small>
+        </div>
+    </div>
+    <div class="ports">
+        <span class="port"><i class="dot dot-gateway"></i>Gateway :8080</span>
+        <span class="port"><i class="dot dot-login"></i>Login :8081</span>
+        <span class="port"><i class="dot dot-a"></i>Microservice A :8082</span>
+    </div>
+</header>
+
+<main>
+    <section class="hero">
+        <p class="eyebrow">Laboratorio de microservicios</p>
+        <h1>Login, token y acceso protegido</h1>
+        <p class="subtitle">
+            Inicia sesión contra el servicio <strong>Login</strong>, recibe un <strong>JWT</strong> y
+            úsalo para que el <strong>API Gateway</strong> te deje consultar el
+            <strong>Microservicio A</strong>. Sin token, el gateway responde <code>401</code>.
+        </p>
+    </section>
+
+    <div class="grid">
+        <!-- PASO 1: LOGIN -->
+        <section class="card">
+            <span class="step">Paso 1</span>
+            <h2>Iniciar sesión</h2>
+            <form id="login-form" autocomplete="on">
+                <label for="username">Usuario</label>
+                <input id="username" name="username" type="text" value="admin"
+                       autocomplete="username" spellcheck="false" required>
+
+                <label for="password">Contraseña</label>
+                <input id="password" name="password" type="password" value="admin123"
+                       autocomplete="current-password" required>
+
+                <button class="btn primary" type="submit" id="login-button">
+                    Obtener token
+                </button>
+            </form>
+            <p class="hint">
+                Usuarios de prueba: <code>admin / admin123</code> · <code>usuario / usuario123</code>
+            </p>
+            <div id="login-message" class="message hidden" role="status"></div>
+        </section>
+
+        <!-- PASO 2: TOKEN -->
+        <section class="card">
+            <span class="step">Paso 2</span>
+            <h2>Token JWT</h2>
+            <p class="muted small">
+                El token se guarda en <code>sessionStorage</code> y se envía al gateway
+                en el header <code>Authorization</code>.
+            </p>
+
+            <div id="token-empty" class="empty-state">
+                Todavía no tienes un token. Inicia sesión para obtener uno.
+            </div>
+
+            <div id="token-content" class="hidden">
+                <div class="chip-row">
+                    <span class="chip" id="chip-user">—</span>
+                    <span class="chip" id="chip-role">—</span>
+                    <span class="chip" id="chip-exp">—</span>
+                </div>
+                <pre id="token-string" class="token-string"></pre>
+                <div class="row">
+                    <button class="btn ghost small" id="copy-token" type="button">Copiar token</button>
+                    <button class="btn ghost small" id="logout" type="button">Cerrar sesión</button>
+                </div>
+                <details>
+                    <summary>Ver payload decodificado</summary>
+                    <pre id="token-payload" class="payload"></pre>
+                </details>
+            </div>
+        </section>
+    </div>
+
+    <!-- PASO 3: MICROSERVICIO -->
+    <section class="card">
+        <span class="step">Paso 3</span>
+        <h2>Consumir Microservicio A</h2>
+        <p class="muted">
+            El frontend llama al gateway (<code>:8080</code>). El gateway valida el JWT y,
+            si es correcto, reenvía la petición a Microservice A (<code>:8082</code>).
+        </p>
+
+        <div class="actions">
+            <button class="btn primary" id="call-with-token" type="button" disabled>
+                GET /api/microserviceA
+            </button>
+            <button class="btn secondary" id="call-info" type="button" disabled>
+                GET /api/microserviceA/info
+            </button>
+            <button class="btn danger" id="call-without-token" type="button">
+                Probar sin token (debe dar 401)
+            </button>
+        </div>
+
+        <div id="response" class="response hidden">
+            <div class="response-head">
+                <span id="response-status" class="status">—</span>
+                <span id="response-request" class="muted small"></span>
+                <span id="response-time" class="muted small"></span>
+            </div>
+            <pre id="response-body"></pre>
+        </div>
+    </section>
+
+    <!-- EXPLICACION DEL FLUJO -->
+    <section class="flow">
+        <h2>¿Qué está pasando por dentro?</h2>
+        <ol>
+            <li>
+                <strong>Login (8081)</strong> valida usuario y contraseña contra H2
+                (las contraseñas están guardadas con BCrypt) y firma un JWT con HS256.
+            </li>
+            <li>
+                <strong>Gateway (8080)</strong> es el único punto de entrada. Sirve este frontend
+                y recibe <code>/auth/login</code> (público) y <code>/api/**</code> (protegido).
+            </li>
+            <li>
+                Antes de enrutar <code>/api/**</code>, el gateway verifica la firma, el
+                <code>issuer</code> y la expiración del token. Si algo falla, corta con <code>401</code>.
+            </li>
+            <li>
+                Si el token es válido, el gateway agrega <code>X-Auth-User</code> y
+                <code>X-Auth-Role</code> y reenvía la petición al <strong>Microservicio A</strong>,
+                que responde <code>MICROSERVICIO A</code>.
+            </li>
+        </ol>
+    </section>
+</main>
+
+<footer>
+    <span>Spring Boot 4.2 · Spring Cloud Gateway 5.1 · JWT (HS256) · H2</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

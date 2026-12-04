@@ -1,0 +1,52 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  # ------------------------------------------------------------------
+  # Rutas del Gateway
+  #
+  # En Spring Cloud Gateway 5.x (Spring Boot 4) las rutas se configuran
+  # bajo spring.cloud.gateway.server.webflux.routes
+  #
+  # Flujo:
+  #   Frontend -> Gateway :8080 -> microservicio correspondiente
+  # ------------------------------------------------------------------
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # /auth/** se envia TAL CUAL al servicio de login (puerto 8081).
+            # Ruta publica: no requiere token.
+            - id: login-service
+              uri: http://localhost:8081
+              predicates:
+                - Path=/auth/**
+
+            # /api/microserviceA/** requiere token (lo valida JwtAuthenticationFilter).
+            # StripPrefix=2 quita "/api/microserviceA":
+            #   /api/microserviceA/      -> http://localhost:8082/
+            #   /api/microserviceA/info  -> http://localhost:8082/info
+            - id: microservice-a
+              uri: http://localhost:8082
+              predicates:
+                - Path=/api/microserviceA/**
+              filters:
+                - StripPrefix=2
+
+# ------------------------------------------------------------------
+# JWT: mismos valores que en el proyecto Login.
+# El gateway solo VERIFICA la firma; no genera tokens.
+# ------------------------------------------------------------------
+app:
+  jwt:
+    secret: microservices-demo-super-secret-key-change-me-2026
+    issuer: login-service
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    com.microservice.api_gatewat: INFO
